@@ -1,0 +1,50 @@
+@import "tailwindcss";
+
+@theme {
+  --color-pink-50: #FFF0F5;
+  --color-pink-100: #FFD6E8;
+  --color-pink-200: #FFB3D1;
+  --color-pink-400: #E87AAF;
+  --color-pink-600: #C45A8E;
+  
+  --color-lavender-50: #F5F0FF;
+  --color-lavender-100: #E8DFFF;
+  --color-lavender-200: #CEBFFF;
+  --color-lavender-400: #9B7EE8;
+  --color-lavender-600: #6B4FC4;
+
+  --color-cream: #FFF8F2;
+
+  --color-text-heading: #3D2A3A;
+  --color-text-body: #7A5C75;
+  --color-text-muted: #B89AB3;
+
+  --color-night-bg: #1A0F2E;
+  --color-night-gold: #F5C842;
+  
+  --font-nunito: 'Nunito', sans-serif;
+}
+
+@layer base {
+  body {
+    font-family: var(--font-nunito);
+    background-color: var(--color-cream);
+    color: var(--color-text-body);
+    transition: background-color 0.5s ease, color 0.5s ease;
+  }
+  
+  h1, h2, h3, h4, h5, h6 {
+    color: var(--color-text-heading);
+    font-weight: 600;
+  }
+}
+
+/* Night theme variables applied to body when .dark class is active */
+.dark {
+  background-color: var(--color-night-bg);
+  color: var(--color-lavender-100);
+}
+
+.dark h1, .dark h2, .dark h3, .dark h4, .dark h5, .dark h6 {
+  color: var(--color-lavender-50);
+}
