@@ -1,12 +1,13 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { DndContext, useDraggable } from '@dnd-kit/core';
 import { restrictToParentElement } from '@dnd-kit/modifiers';
 import html2canvas from 'html2canvas';
-import { Download, Plus, Sparkles, Moon, Sun } from 'lucide-react';
+import { Download, Plus, Sparkles, X } from 'lucide-react';
 import { motion } from 'framer-motion';
+import { getBoardItems, createBoardItem, updateBoardItem, deleteBoardItem } from '../api/board';
 
 // A single Draggable component element wrapper
-const DraggableItem = ({ id, position, item }) => {
+const DraggableItem = ({ id, position, item, onDelete }) => {
   const { attributes, listeners, setNodeRef, transform } = useDraggable({
     id,
     data: item
@@ -22,12 +23,25 @@ const DraggableItem = ({ id, position, item }) => {
       style={{ ...style, left: position.x, top: position.y, position: 'absolute' }}
       {...listeners}
       {...attributes}
-      className={`cursor-grab active:cursor-grabbing hover:z-50 transition-shadow ${
+      className={`cursor-grab active:cursor-grabbing hover:z-50 transition-shadow group ${
         item.type === 'quote' ? 'p-6 rounded-xl shadow-lg font-medium max-w-xs rotate-[2deg] hover:rotate-0 transition-transform' 
         : item.type === 'image' ? 'rounded-md shadow-md p-2 bg-white/50 backdrop-blur-sm -rotate-[2deg] hover:rotate-0 transition-transform'
         : 'drop-shadow-lg'
       }`}
     >
+      {/* Delete Button - appears on hover */}
+      <button 
+        onPointerDown={(e) => e.stopPropagation()} 
+        onClick={(e) => {
+          e.stopPropagation();
+          onDelete(id);
+        }}
+        className="absolute -top-2 -right-2 bg-red-400 text-white rounded-full p-1 opacity-0 group-hover:opacity-100 transition-opacity shadow-md hover:bg-red-500 z-50 cursor-pointer"
+        title="Remove Item"
+      >
+        <X size={12} />
+      </button>
+
       {item.type === 'quote' && (
         <div className="bg-pink-100 dark:bg-pink-900 border border-pink-200 dark:border-pink-800 text-pink-700 dark:text-pink-100 p-4 rounded-xl text-lg font-serif">
           "{item.content}"
@@ -48,30 +62,58 @@ const DraggableItem = ({ id, position, item }) => {
 export default function Board() {
   const boardRef = useRef(null);
   const [boardTheme, setBoardTheme] = useState('pattern1');
-  const [items, setItems] = useState([
-    { id: '1', type: 'quote', content: 'Believe you can and you are halfway there.', x: 100, y: 150 },
-    { id: '2', type: 'image', url: 'https://images.unsplash.com/photo-1542451313056-b7c8e626645f?q=80&w=300&auto=format&fit=crop', x: 400, y: 100 },
-    { id: '3', type: 'sticker', emoji: '✨', x: 300, y: 350 },
-    { id: '4', type: 'sticker', emoji: '🌸', x: 600, y: 250 },
-    { id: '5', type: 'quote', content: 'Make it happen. Shock everyone.', x: 700, y: 400 }
-  ]);
+  const [items, setItems] = useState([]);
+  const [loading, setLoading] = useState(true);
 
-  const handleDragEnd = (event) => {
+  useEffect(() => {
+    const fetchBoardData = async () => {
+      try {
+        const fetchedItems = await getBoardItems();
+        setItems(fetchedItems);
+      } catch (error) {
+        console.error('Failed to load board items:', error);
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchBoardData();
+  }, []);
+
+  const handleDragEnd = async (event) => {
     const { id } = event.active;
     const { delta } = event;
 
+    const matchedItem = items.find(item => item.id === id);
+    if (!matchedItem) return;
+
+    const newX = matchedItem.x + delta.x;
+    const newY = matchedItem.y + delta.y;
+
+    // Proactively update local state
     setItems((prevItems) => 
       prevItems.map((item) => {
         if (item.id === id) {
-          return {
-            ...item,
-            x: item.x + delta.x,
-            y: item.y + delta.y
-          };
+          return { ...item, x: newX, y: newY };
         }
         return item;
       })
     );
+
+    // Save update to database
+    try {
+      await updateBoardItem(id, { x: newX, y: newY });
+    } catch (error) {
+      console.error('Failed to persist drag coordinate change:', error);
+    }
+  };
+
+  const handleDeleteItem = async (id) => {
+    try {
+      await deleteBoardItem(id);
+      setItems(prev => prev.filter(item => item.id !== id));
+    } catch (error) {
+      console.error('Failed to delete board item:', error);
+    }
   };
 
   const handleExport = async () => {
@@ -87,12 +129,24 @@ export default function Board() {
     }
   };
 
-  const addRandomItem = () => {
-    const newItems = [
-      { id: Date.now().toString(), type: 'sticker', emoji: '🦋', x: 200, y: 200 },
-      { id: Date.now().toString(), type: 'quote', content: 'You got this!', x: 250, y: 250 }
+  const addRandomItem = async () => {
+    const defaultPool = [
+      { type: 'sticker', emoji: '🦋', x: 200, y: 200 },
+      { type: 'sticker', emoji: '🌸', x: 300, y: 300 },
+      { type: 'sticker', emoji: '✨', x: 250, y: 150 },
+      { type: 'quote', content: 'Believe you can and you are halfway there.', x: 150, y: 250 },
+      { type: 'quote', content: 'Make it happen. Shock everyone.', x: 350, y: 180 },
+      { type: 'image', url: 'https://images.unsplash.com/photo-1542451313056-b7c8e626645f?q=80&w=300&auto=format&fit=crop', x: 400, y: 200 }
     ];
-    setItems([...items, newItems[Math.floor(Math.random() * newItems.length)]]);
+
+    const randomTemplate = defaultPool[Math.floor(Math.random() * defaultPool.length)];
+
+    try {
+      const savedItem = await createBoardItem(randomTemplate);
+      setItems([...items, savedItem]);
+    } catch (error) {
+      console.error('Failed to add board item:', error);
+    }
   };
 
   const themeClasses = {
@@ -101,6 +155,14 @@ export default function Board() {
     'cream': 'bg-cream dark:bg-night-bg',
     'night': 'bg-night-bg custom-bg-stars'
   };
+
+  if (loading) {
+    return (
+      <div className="h-[60vh] w-full flex items-center justify-center text-pink-400">
+        Loading vision board...
+      </div>
+    );
+  }
 
   return (
     <div className="h-full flex flex-col -m-6 p-6">
@@ -138,7 +200,7 @@ export default function Board() {
       {/* The Board Canvas */}
       <div 
         ref={boardRef}
-        className={`flex-1 rounded-3xl overflow-hidden relative shadow-inner border-[4px] border-white dark:border-white/5 transition-colors duration-500 ${themeClasses[boardTheme]}`}
+        className={`flex-1 rounded-3xl overflow-hidden relative shadow-inner border-[4px] border-white dark:border-white/5 transition-colors duration-500 min-h-[500px] ${themeClasses[boardTheme]}`}
       >
         <DndContext onDragEnd={handleDragEnd} modifiers={[restrictToParentElement]}>
           {items.map((item) => (
@@ -147,6 +209,7 @@ export default function Board() {
               id={item.id} 
               position={{ x: item.x, y: item.y }} 
               item={item} 
+              onDelete={handleDeleteItem}
             />
           ))}
         </DndContext>

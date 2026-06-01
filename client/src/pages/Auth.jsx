@@ -51,10 +51,10 @@ export default function Auth() {
   const onSubmit = async (data) => {
     try {
       if (isLogin) {
-        // await login(data.email, data.password);
+        await login(data.email, data.password);
         addBubble('Welcome back to your goals! ✦');
       } else {
-        // await registerUser(data.name, data.email, data.password);
+        await registerUser(data.name, data.email, data.password);
         addBubble('Welcome to Manifesto! Let\'s draft your future. ✦');
       }
       navigate('/');

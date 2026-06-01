@@ -1,9 +1,12 @@
-import React, { useState, useContext } from 'react';
+import React, { useState, useEffect, useContext } from 'react';
 import { format } from 'date-fns';
 import { motion } from 'framer-motion';
 import { Sparkles, Calendar as CalendarIcon, CheckCircle2, Circle } from 'lucide-react';
 import { ThemeContext } from '../context/ThemeContext';
+import { AuthContext } from '../context/AuthContext';
 import GoalCard from '../components/Goals/GoalCard';
+import { getGoals, toggleTask } from '../api/goals';
+import { logMood, getMonthlyMoods } from '../api/moods';
 
 const MOODS = [
   { value: 1, emoji: '😢', name: 'sad', color: 'bg-coral-100 hover:bg-coral-200 border-coral-300' },
@@ -13,37 +16,103 @@ const MOODS = [
   { value: 5, emoji: '✨', name: 'happy', color: 'bg-pink-50 hover:bg-pink-100 border-pink-200' },
 ];
 
-// Mock Data
-const MOCK_TASKS = [
-  { id: 1, title: 'Book flights to Tokyo', isDone: true, goalTitle: 'Japan Trip 2024' },
-  { id: 2, title: 'Drink 2L water', isDone: false, goalTitle: 'Health & Wellness' },
-  { id: 3, title: 'Read 10 pages', isDone: false, goalTitle: 'Read 20 books' },
-];
-
 export default function Dashboard() {
   const [selectedMood, setSelectedMood] = useState(null);
-  const [tasks, setTasks] = useState(MOCK_TASKS);
+  const [goals, setGoals] = useState([]);
+  const [loading, setLoading] = useState(true);
   const { addBubble } = useContext(ThemeContext);
+  const { user } = useContext(AuthContext);
 
   const today = new Date();
 
-  const handleMoodSelect = (val) => {
+  useEffect(() => {
+    const fetchDashboardData = async () => {
+      try {
+        const [fetchedGoals, fetchedMoods] = await Promise.all([
+          getGoals(),
+          getMonthlyMoods().catch(() => [])
+        ]);
+        
+        setGoals(fetchedGoals);
+
+        // Check if user already logged mood today
+        const todayStr = format(today, 'yyyy-MM-dd');
+        const todayMood = fetchedMoods.find(m => format(new Date(m.date), 'yyyy-MM-dd') === todayStr);
+        if (todayMood) {
+          setSelectedMood(todayMood.mood);
+        }
+      } catch (error) {
+        console.error('Failed to load dashboard data:', error);
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchDashboardData();
+  }, []);
+
+  const handleMoodSelect = async (val) => {
     setSelectedMood(val);
-    addBubble(`Mood logged! Hope you have a wonderful day ✦`);
+    try {
+      await logMood(val);
+      addBubble(`Mood logged! Hope you have a wonderful day ✦`);
+    } catch (error) {
+      console.error('Failed to log mood:', error);
+    }
   };
 
-  const toggleTask = (id) => {
-    setTasks(tasks.map(t => {
-      if (t.id === id) {
-        if (!t.isDone) {
-          addBubble('Task completed! Keep it up! ✦');
-          // Confetti goes here if not handled inside Task
+  const handleTaskToggle = async (goalId, taskId, currentIsDone) => {
+    try {
+      await toggleTask(goalId, taskId, !currentIsDone);
+      
+      // Update goals locally to trigger visual updates
+      setGoals(prevGoals => prevGoals.map(goal => {
+        if (goal.id === goalId) {
+          const updatedTasks = goal.tasks.map(task => {
+            if (task.id === taskId) {
+              return { ...task, isDone: !currentIsDone, completed_at: !currentIsDone ? new Date() : null };
+            }
+            return task;
+          });
+          const isCompleted = updatedTasks.length > 0 && updatedTasks.every(t => t.isDone);
+          return { ...goal, tasks: updatedTasks, is_completed: isCompleted };
         }
-        return { ...t, isDone: !t.isDone };
+        return goal;
+      }));
+
+      if (!currentIsDone) {
+        addBubble('Task completed! Keep it up! ✦');
       }
-      return t;
-    }));
+    } catch (error) {
+      console.error('Failed to toggle task:', error);
+    }
   };
+
+  if (loading) {
+    return (
+      <div className="h-[60vh] w-full flex items-center justify-center text-pink-400">
+        Loading your dashboard...
+      </div>
+    );
+  }
+
+  // Slice first 2 goals for display on dashboard
+  const activeGoals = goals.filter(g => !g.is_completed).slice(0, 2);
+
+  // Compile daily tasks from goals (e.g. up to 5 incomplete tasks)
+  const dailyTasks = [];
+  goals.forEach(goal => {
+    goal.tasks.forEach(task => {
+      if (!task.isDone) {
+        dailyTasks.push({
+          id: task.id,
+          goalId: goal.id,
+          title: task.title,
+          isDone: false,
+          goalTitle: goal.title
+        });
+      }
+    });
+  });
 
   return (
     <motion.div 
@@ -56,7 +125,7 @@ export default function Dashboard() {
       <div className="flex justify-between items-end">
         <div>
           <h1 className="text-4xl font-bold text-text-heading mb-2">
-            Hello, Maya <span className="text-pink-400">✦</span>
+            Hello, {user?.name || 'Dreamer'} <span className="text-pink-400">✦</span>
           </h1>
           <p className="text-text-body text-lg">Let's make today beautiful.</p>
         </div>
@@ -88,20 +157,20 @@ export default function Dashboard() {
           <div>
             <div className="flex justify-between items-center mb-4">
               <h2 className="text-2xl font-bold">Active Goals</h2>
-              <button className="text-sm text-pink-400 hover:text-pink-600 font-medium transition-colors">View all</button>
+              <a href="/goals" className="text-sm text-pink-400 hover:text-pink-600 font-medium transition-colors">View all</a>
             </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <GoalCard goal={{ 
-                id: 1, title: 'Japan Trip 2024', category: 'travel', theme: 'pink', 
-                deadline: new Date(new Date().getTime() + 10 * 24 * 60 * 60 * 1000).toISOString(),
-                tasks: [{ id: 1, title: 'Book flights', isDone: true }, { id: 2, title: 'Reserve hotels', isDone: false }, { id: 3, title: 'Plan itinerary', isDone: false }]
-              }} />
-              <GoalCard goal={{ 
-                id: 2, title: 'Career Growth', category: 'career', theme: 'lavender', 
-                deadline: new Date(new Date().getTime() + 45 * 24 * 60 * 60 * 1000).toISOString(),
-                tasks: [{ id: 4, title: 'Update Resume', isDone: true }, { id: 5, title: 'Apply to 5 jobs', isDone: false }]
-              }} />
-            </div>
+            {activeGoals.length > 0 ? (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {activeGoals.map(goal => (
+                  <GoalCard key={goal.id} goal={goal} />
+                ))}
+              </div>
+            ) : (
+              <div className="p-10 bg-white dark:bg-white/5 border border-pink-50 dark:border-white/10 rounded-2xl text-center">
+                <p className="text-text-muted mb-4">No active goals found. Let's create some!</p>
+                <a href="/goals" className="bg-lavender-400 text-white font-bold py-2 px-6 rounded-full hover:bg-lavender-500 transition-colors">Draft Goal</a>
+              </div>
+            )}
           </div>
         </div>
 
@@ -133,27 +202,31 @@ export default function Dashboard() {
           {/* Daily Tasks Checkbox List */}
           <div className="bg-white dark:bg-white/5 rounded-2xl p-6 shadow-sm border border-pink-50 dark:border-white/5">
             <h3 className="font-bold text-lg mb-4">Today's Tasks</h3>
-            <div className="space-y-3">
-              {tasks.map(task => (
-                <div 
-                  key={task.id} 
-                  className={`flex items-start gap-3 p-3 rounded-xl transition-colors cursor-pointer border border-transparent
-                    ${task.isDone ? 'bg-cream/50 dark:bg-white/5' : 'bg-cream dark:bg-white/10 hover:border-pink-100 dark:hover:border-white/10'}
-                  `}
-                  onClick={() => toggleTask(task.id)}
-                >
-                  <button className="flex-shrink-0 mt-0.5 text-pink-400 transition-transform active:scale-90">
-                    {task.isDone ? <CheckCircle2 size={20} /> : <Circle size={20} />}
-                  </button>
-                  <div>
-                    <p className={`text-sm font-medium transition-all ${task.isDone ? 'line-through text-text-muted' : 'text-text-heading dark:text-lavender-50'}`}>
-                      {task.title}
-                    </p>
-                    <p className="text-xs text-text-muted mt-0.5">{task.goalTitle}</p>
+            {dailyTasks.length > 0 ? (
+              <div className="space-y-3">
+                {dailyTasks.slice(0, 5).map(task => (
+                  <div 
+                    key={task.id} 
+                    className={`flex items-start gap-3 p-3 rounded-xl transition-colors cursor-pointer border border-transparent
+                      ${task.isDone ? 'bg-cream/50 dark:bg-white/5' : 'bg-cream dark:bg-white/10 hover:border-pink-100 dark:hover:border-white/10'}
+                    `}
+                    onClick={() => handleTaskToggle(task.goalId, task.id, task.isDone)}
+                  >
+                    <button className="flex-shrink-0 mt-0.5 text-pink-400 transition-transform active:scale-90">
+                      {task.isDone ? <CheckCircle2 size={20} /> : <Circle size={20} />}
+                    </button>
+                    <div>
+                      <p className={`text-sm font-medium transition-all ${task.isDone ? 'line-through text-text-muted' : 'text-text-heading dark:text-lavender-50'}`}>
+                        {task.title}
+                      </p>
+                      <p className="text-xs text-text-muted mt-0.5">{task.goalTitle}</p>
+                    </div>
                   </div>
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
+            ) : (
+              <p className="text-text-muted text-sm text-center py-4">No tasks pending for today!</p>
+            )}
           </div>
         </div>
         

@@ -1,8 +1,9 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { startOfMonth, endOfMonth, eachDayOfInterval, format, getDate } from 'date-fns';
 import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts';
 import { Smile } from 'lucide-react';
 import { motion } from 'framer-motion';
+import { getMonthlyMoods, logMood } from '../api/moods';
 
 const MOOD_COLORS = {
   0: 'bg-gray-100 dark:bg-white/5 border-transparent text-transparent',
@@ -24,38 +25,72 @@ const MOODS = [
 export default function Moods() {
   const [selectedMood, setSelectedMood] = useState(null);
   const [note, setNote] = useState('');
+  const [moodLogs, setMoodLogs] = useState([]);
+  const [loading, setLoading] = useState(true);
 
-  // Generate mock data for the current month
   const today = new Date();
+
+  const fetchMoodData = async () => {
+    try {
+      const logs = await getMonthlyMoods();
+      setMoodLogs(logs);
+    } catch (error) {
+      console.error('Failed to load monthly mood entries:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchMoodData();
+  }, []);
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (!selectedMood) return;
+
+    try {
+      await logMood(selectedMood, note, new Date());
+      setNote('');
+      setSelectedMood(null);
+      // Reload monthly calendar view
+      await fetchMoodData();
+    } catch (error) {
+      console.error('Failed to submit mood entry:', error);
+    }
+  };
+
+  // Generate calendar days for the current month
   const daysInMonth = eachDayOfInterval({
     start: startOfMonth(today),
     end: endOfMonth(today)
   });
 
-  const mockMonthData = daysInMonth.map((date) => {
-    const isPastOrToday = date <= today;
-    // mock some random feelings
-    const moodVal = isPastOrToday ? Math.floor(Math.random() * 3) + 3 : 0; 
+  const monthData = daysInMonth.map((date) => {
+    const dateStr = format(date, 'yyyy-MM-dd');
+    const matchedLog = moodLogs.find(log => format(new Date(log.date), 'yyyy-MM-dd') === dateStr);
+    
     return {
       date,
       dayNumber: getDate(date),
-      mood: moodVal, // 0 = none, 1-5 = moods
-      formatted: format(date, 'MMM dd')
+      mood: matchedLog ? matchedLog.mood : 0,
+      formatted: format(date, 'MMM dd'),
+      note: matchedLog ? matchedLog.note : ''
     };
   });
 
-  // Data for chart
-  const chartData = mockMonthData
+  // Data for chart: only show logged entries
+  const chartData = monthData
     .filter(d => d.mood > 0)
     .map(d => ({ name: d.formatted, value: d.mood }));
 
-  const handleSubmit = (e) => {
-    e.preventDefault();
-    if (!selectedMood) return;
-    alert(`Logged mood: ${selectedMood} with note: ${note}`);
-    setNote('');
-    setSelectedMood(null);
-  };
+  if (loading) {
+    return (
+      <div className="h-[60vh] w-full flex items-center justify-center text-pink-400">
+        Loading mood journal...
+      </div>
+    );
+  }
 
   return (
     <div className="max-w-4xl mx-auto space-y-10 pb-20">
@@ -76,15 +111,15 @@ export default function Moods() {
             {['S', 'M', 'T', 'W', 'T', 'F', 'S'].map(d => (
               <div key={d} className="text-center text-xs font-bold text-text-muted mb-2">{d}</div>
             ))}
-            {/* offset for first day of month (mocking starts at sunday for simplicity, proper implementation needs getDay() offset) */}
+            {/* offset for first day of month */}
             {Array.from({ length: startOfMonth(today).getDay() }).map((_, i) => (
               <div key={`empty-${i}`} className="aspect-square"></div>
             ))}
-            {mockMonthData.map((d, i) => (
+            {monthData.map((d, i) => (
               <div 
                 key={i} 
                 className={`aspect-square rounded-full flex items-center justify-center border text-xs font-medium cursor-help transition-transform hover:scale-110 ${MOOD_COLORS[d.mood]}`}
-                title={`${d.formatted}: ${d.mood > 0 ? d.mood + '/5' : 'No data'}`}
+                title={`${d.formatted}: ${d.mood > 0 ? `${d.mood}/5. Note: ${d.note || 'None'}` : 'No data'}`}
               >
                 {d.dayNumber}
               </div>
@@ -96,24 +131,28 @@ export default function Moods() {
         <div className="bg-white dark:bg-white/5 rounded-3xl p-8 shadow-sm border border-pink-50 dark:border-white/5 flex flex-col">
           <h3 className="font-bold text-xl mb-4 text-text-heading dark:text-lavender-50">Mood Trend</h3>
           <div className="flex-1 mt-4 min-h-[200px]">
-             <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={chartData}>
-                <XAxis dataKey="name" hide />
-                <YAxis domain={[1, 5]} hide />
-                <Tooltip 
-                  contentStyle={{ borderRadius: '16px', border: 'none', boxShadow: '0 10px 15px -3px rgba(0,0,0,0.1)' }}
-                  formatter={(value) => [`${value}/5 Mood`, 'Feeling']}
-                />
-                <Line 
-                  type="monotone" 
-                  dataKey="value" 
-                  stroke="#E87AAF" 
-                  strokeWidth={4} 
-                  dot={{ r: 6, fill: '#FFB3D1', strokeWidth: 0 }} 
-                  activeDot={{ r: 8, fill: '#C45A8E' }}
-                />
-              </LineChart>
-            </ResponsiveContainer>
+             {chartData.length > 0 ? (
+               <ResponsiveContainer width="100%" height="100%">
+                <LineChart data={chartData}>
+                  <XAxis dataKey="name" hide />
+                  <YAxis domain={[1, 5]} hide />
+                  <Tooltip 
+                    contentStyle={{ borderRadius: '16px', border: 'none', boxShadow: '0 10px 15px -3px rgba(0,0,0,0.1)' }}
+                    formatter={(value) => [`${value}/5 Mood`, 'Feeling']}
+                  />
+                  <Line 
+                    type="monotone" 
+                    dataKey="value" 
+                    stroke="#E87AAF" 
+                    strokeWidth={4} 
+                    dot={{ r: 6, fill: '#FFB3D1', strokeWidth: 0 }} 
+                    activeDot={{ r: 8, fill: '#C45A8E' }}
+                  />
+                </LineChart>
+              </ResponsiveContainer>
+             ) : (
+               <p className="text-text-muted text-sm text-center py-20">Log some moods to see your monthly trend chart!</p>
+             )}
           </div>
         </div>
 

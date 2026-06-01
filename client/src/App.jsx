@@ -31,7 +31,7 @@ const AppRoutes = () => {
       <Routes location={location} key={location.pathname}>
         <Route path="/auth" element={<Auth />} />
         
-        <Route path="/" element={<Layout />}>
+        <Route path="/" element={<ProtectedRoute><Layout /></ProtectedRoute>}>
           <Route index element={<Dashboard />} />
           <Route path="board" element={<Board />} />
           <Route path="goals" element={<Goals />} />

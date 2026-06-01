@@ -1,59 +1,30 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useEffect, useRef, useContext } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import html2canvas from 'html2canvas';
 import { Download, ChevronRight, ChevronLeft, Sparkles, Star, Flame, Trophy, Heart } from 'lucide-react';
-
-const WRAP_DATA = [
-  {
-    id: 1,
-    title: "Goals Crushed",
-    value: "4",
-    subtitle: "You accomplished a lot this month!",
-    icon: Trophy,
-    bg: "bg-gradient-to-br from-pink-400 to-pink-600",
-    textColor: "text-white"
-  },
-  {
-    id: 2,
-    title: "Best Streak",
-    value: "14 Days",
-    subtitle: "Consistency is your superpower.",
-    icon: Flame,
-    bg: "bg-gradient-to-br from-amber-400 to-orange-500",
-    textColor: "text-white"
-  },
-  {
-    id: 3,
-    title: "Most Productive Day",
-    value: "Tuesdays",
-    subtitle: "You checked off 24 tasks total on Tuesdays.",
-    icon: Star,
-    bg: "bg-gradient-to-br from-lavender-400 to-lavender-600",
-    textColor: "text-white"
-  },
-  {
-    id: 4,
-    title: "Mood Trend",
-    value: "Happy ✿",
-    subtitle: "Your average mood was overwhelmingly positive.",
-    icon: Heart,
-    bg: "bg-gradient-to-br from-coral-400 to-pink-500",
-    textColor: "text-white"
-  },
-  {
-    id: 5,
-    title: "Ready for next month?",
-    value: "Keep going, Maya",
-    subtitle: "We believe in you and your dreams.",
-    icon: Sparkles,
-    bg: "bg-gradient-to-br from-night-bg to-purple-900 border-2 border-gold font-serif",
-    textColor: "text-lavender-50"
-  }
-];
+import { getWrapupStats } from '../api/goals';
+import { AuthContext } from '../context/AuthContext';
 
 export default function Wrapup() {
+  const { user } = useContext(AuthContext);
   const [currentIndex, setCurrentIndex] = useState(0);
+  const [stats, setStats] = useState(null);
+  const [loading, setLoading] = useState(true);
   const wrapRef = useRef(null);
+
+  useEffect(() => {
+    const fetchStats = async () => {
+      try {
+        const wrapStats = await getWrapupStats();
+        setStats(wrapStats);
+      } catch (error) {
+        console.error('Failed to load wrapup stats:', error);
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchStats();
+  }, []);
 
   const nextSlide = () => {
     if (currentIndex < WRAP_DATA.length - 1) setCurrentIndex(c => c + 1);
@@ -75,6 +46,66 @@ export default function Wrapup() {
       console.error(e);
     }
   };
+
+  if (loading) {
+    return (
+      <div className="h-[60vh] w-full flex items-center justify-center text-pink-400">
+        Composing your monthly wrap...
+      </div>
+    );
+  }
+
+  const WRAP_DATA = [
+    {
+      id: 1,
+      title: "Goals Crushed",
+      value: stats ? stats.completedGoals.toString() : "0",
+      subtitle: stats && stats.completedGoals > 0 
+        ? "You accomplished a lot this month!" 
+        : "Every goal starts with small actions. Let's make it happen!",
+      icon: Trophy,
+      bg: "bg-gradient-to-br from-pink-400 to-pink-600",
+      textColor: "text-white"
+    },
+    {
+      id: 2,
+      title: "Best Streak",
+      value: stats ? `${stats.streak} Days` : "0 Days",
+      subtitle: "Consistency is your superpower.",
+      icon: Flame,
+      bg: "bg-gradient-to-br from-amber-400 to-orange-500",
+      textColor: "text-white"
+    },
+    {
+      id: 3,
+      title: "Most Productive Day",
+      value: stats && stats.productiveDay !== 'None' ? stats.productiveDay : "Starting Out",
+      subtitle: stats && stats.productiveDay !== 'None' 
+        ? `You completed most of your tasks on ${stats.productiveDay}s.`
+        : "Complete tasks throughout the week to see your peak day!",
+      icon: Star,
+      bg: "bg-gradient-to-br from-lavender-400 to-lavender-600",
+      textColor: "text-white"
+    },
+    {
+      id: 4,
+      title: "Mood Trend",
+      value: stats ? stats.moodTrend : "Neutral",
+      subtitle: "Your average mood trend for this month.",
+      icon: Heart,
+      bg: "bg-gradient-to-br from-coral-400 to-pink-500",
+      textColor: "text-white"
+    },
+    {
+      id: 5,
+      title: "Ready for next month?",
+      value: `Keep going, ${user?.name || 'Dreamer'}`,
+      subtitle: "We believe in you and your dreams.",
+      icon: Sparkles,
+      bg: "bg-gradient-to-br from-night-bg to-purple-900 border-2 border-amber-300 font-serif",
+      textColor: "text-lavender-50"
+    }
+  ];
 
   const currentSlide = WRAP_DATA[currentIndex];
   const Icon = currentSlide.icon;
