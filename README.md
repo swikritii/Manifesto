@@ -1,14 +1,16 @@
-# Manifesto
+# Manifesto ✦
 
-Tagline: Draft your future. Pin your dreams. Live your goals.
+> *Draft your future. Pin your dreams. Live your goals.*
 
-Manifesto is a full-stack web application designed to help users track goals, build routines, and visualize their progress on an interactive drag-and-drop board. It integrates goal tracking, daily checklists, affirmations, and letters to your future self in a beautiful, dynamic workspace.
+Manifesto is a full-stack MERN web application designed to help users track goals, build routines, and visualize their progress on an interactive drag-and-drop vision board. It integrates goal tracking, daily checklists, mood journaling, affirmations, and letters to your future self — all wrapped in a dreamy, celestial-themed workspace.
+
+---
 
 ## Tech Stack
 
 **Frontend:**
 - React & Vite
-- Tailwind CSS (with custom pastel theme)
+- Tailwind CSS (custom pastel theme — soft pinks & lavender)
 - Framer Motion
 - @dnd-kit (drag and drop)
 - React Router v6
@@ -17,21 +19,54 @@ Manifesto is a full-stack web application designed to help users track goals, bu
 
 **Backend:**
 - Node.js & Express
-- PostgreSQL with Prisma ORM
+- MongoDB with Mongoose ODM
 - JWT Authentication & bcrypt
 - Cloudinary SDK
 - Node-cron
 
+---
+
 ## Setup Instructions
 
-1. **Clone the repository.**
+1. **Clone the repository**
+
 2. **Install dependencies:**
    - In the `client` folder: `npm install`
    - In the `server` folder: `npm install`
-3. **Set up Environment Variables:**
-   - Copy `.env.example` to `.env` in the `server` folder and fill in the values.
-4. **Database Setup:**
-   - Run `npx prisma db push` inside the `server` folder to create the tables.
-5. **Start Dev Servers:**
-   - Frontend: `npm run dev` in `client`
-   - Backend: `npm run dev` in `server`
+
+3. **Set up environment variables:**
+   - Copy `.env.example` to `.env` in the `server` folder and fill in the values:
+     ```
+     MONGODB_URI=your_mongodb_connection_string
+     JWT_SECRET=your_jwt_secret
+     CLOUDINARY_URL=your_cloudinary_url
+     PORT=5000
+     ```
+
+4. **Start dev servers:**
+   - Frontend: `npm run dev` inside `client`
+   - Backend: `npm run dev` inside `server`
+
+---
+
+## Project Structure
+
+```
+manifesto/
+├── client/         ← React frontend
+└── server/         ← Node.js + Express backend
+```
+
+---
+
+## Features
+
+- ✦ Drag-and-drop vision board with images, quotes, and stickers
+- ✦ Goal cards with circular progress rings and task checklists
+- ✦ Daily mood journal with heatmap calendar
+- ✦ Floating motivation bubbles
+- ✦ Daily affirmations
+- ✦ Letter to your future self with scheduled reveal
+- ✦ Streak counter and milestone badges
+- ✦ Monthly Wrapped-style progress summary
+- ✦ Night mode with animated starfield
