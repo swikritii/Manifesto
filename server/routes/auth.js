@@ -58,6 +58,8 @@ router.post(
           name: user.name,
           email: user.email,
           streak_count: user.streak_count,
+          xp: user.xp,
+          level: user.level,
         },
       });
     } catch (err) {
@@ -124,6 +126,8 @@ router.post(
           name: user.name,
           email: user.email,
           streak_count: user.streak_count,
+          xp: user.xp,
+          level: user.level,
           last_active_date: user.last_active_date,
         },
       });
@@ -176,6 +180,8 @@ router.get('/me', authGuard, async (req, res, next) => {
       name: user.name,
       email: user.email,
       streak_count: user.streak_count,
+      xp: user.xp,
+      level: user.level,
       last_active_date: user.last_active_date,
     });
   } catch (err) {

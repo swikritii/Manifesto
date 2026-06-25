@@ -9,7 +9,10 @@ const BoardItemSchema = new mongoose.Schema({
   type: {
     type: String,
     required: true,
-    enum: ['image', 'quote', 'sticker', 'goal_card']
+    enum: ['image', 'quote', 'sticker', 'goal_card', 'tag', 'decorative']
+  },
+  color: {
+    type: String
   },
   content: {
     type: String

@@ -11,6 +11,7 @@ const Auth = React.lazy(() => import('./pages/Auth'));
 const Dashboard = React.lazy(() => import('./pages/Dashboard'));
 const Board = React.lazy(() => import('./pages/Board'));
 const Goals = React.lazy(() => import('./pages/Goals'));
+const Tasks = React.lazy(() => import('./pages/Tasks'));
 const Moods = React.lazy(() => import('./pages/Moods'));
 const Letters = React.lazy(() => import('./pages/Letters'));
 const Wrapup = React.lazy(() => import('./pages/Wrapup'));
@@ -35,6 +36,7 @@ const AppRoutes = () => {
           <Route index element={<Dashboard />} />
           <Route path="board" element={<Board />} />
           <Route path="goals" element={<Goals />} />
+          <Route path="tasks" element={<Tasks />} />
           <Route path="moods" element={<Moods />} />
           <Route path="letters" element={<Letters />} />
           <Route path="wrapup" element={<Wrapup />} />

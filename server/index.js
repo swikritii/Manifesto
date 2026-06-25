@@ -23,6 +23,7 @@ app.use('/api/goals', require('./routes/goals'));
 app.use('/api/board', require('./routes/board'));
 app.use('/api/moods', require('./routes/moods'));
 app.use('/api/letters', require('./routes/letters'));
+app.use('/api/tasks', require('./routes/tasks'));
 
 app.get('/', (req, res) => {
   res.send('Manifesto API is running');

@@ -13,6 +13,7 @@ import {
   Flame
 } from 'lucide-react';
 import { ThemeContext } from '../../context/ThemeContext';
+import { AuthContext } from '../../context/AuthContext';
 import { cn } from '../../lib/utils';
 
 const navItems = [
@@ -27,8 +28,9 @@ const navItems = [
 
 const Sidebar = () => {
   const { isNightMode, toggleNightMode } = useContext(ThemeContext);
-  // Mock streak, later fetch from AuthContext or StreakContext
-  const streakCount = 12; 
+  const { user } = useContext(AuthContext);
+  // Mock streak for now, fallback to user.streak_count
+  const streakCount = user?.streak_count || 1; 
 
   return (
     <aside className="w-64 h-screen border-r border-pink-100 dark:border-border/10 bg-white/50 dark:bg-night-bg/50 backdrop-blur-sm flex flex-col transition-colors duration-500">
@@ -64,11 +66,24 @@ const Sidebar = () => {
 
       <div className="p-4 mt-auto">
         <div className="bg-lavender-50 dark:bg-lavender-600/20 rounded-2xl p-4 flex flex-col items-center border border-lavender-100 dark:border-lavender-600/30 mb-4">
-          <div className="flex items-center gap-2 text-lavender-600 dark:text-lavender-400 font-bold">
+          <div className="flex items-center gap-2 text-lavender-600 dark:text-lavender-400 font-bold mb-2">
             <Flame size={20} className="text-orange-400" fill="currentColor" />
             <span>{streakCount} Day Streak</span>
           </div>
-          <p className="text-xs text-text-muted mt-1 text-center">Keep the fire burning! ✦</p>
+          
+          {user && (
+            <div className="w-full bg-white dark:bg-night-bg/50 rounded-xl p-2 border border-pink-100 dark:border-pink-900/30 flex items-center gap-3">
+              <div className="w-8 h-8 rounded-full bg-gradient-to-br from-pink-400 to-lavender-400 text-white font-bold flex items-center justify-center text-sm shadow-sm">
+                Lvl {user.level || 1}
+              </div>
+              <div className="flex-1">
+                <div className="w-full h-1.5 bg-gray-100 dark:bg-white/10 rounded-full overflow-hidden">
+                  <div className="h-full bg-pink-400" style={{ width: `${(user.xp || 0) % 100}%` }}></div>
+                </div>
+                <p className="text-[10px] text-text-muted mt-1 text-center font-medium">{(user.xp || 0) % 100} / 100 XP</p>
+              </div>
+            </div>
+          )}
         </div>
 
         <button 
